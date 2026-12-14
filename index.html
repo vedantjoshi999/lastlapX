@@ -49,6 +49,37 @@
   }
 }
 </style>
+  <style>
+@media screen {
+  body {
+    background: radial-gradient(circle at 15% 0%, #3b1d7a 0, transparent 45%),
+                radial-gradient(circle at 90% 30%, #0b4f6c 0, transparent 40%), #0b0c1a;
+    padding: 24px 16px;
+  }
+  h1 { font-size: clamp(44px, 12vw, 72px); letter-spacing: -2px; filter: drop-shadow(0 0 18px #7c3aed88); }
+  h1 + p { font-size: 18px; }
+  h1 + p::after {
+    content: "⚡ Upload  →  📄 Save PDF  →  🤖 Study with AI";
+    display: block; margin-top: 14px; font-size: 14px; color: #67e8f9; white-space: pre-wrap;
+  }
+  .box {
+    background: #ffffff0d; border-radius: 20px; padding: 36px 16px;
+    box-shadow: 0 10px 40px #0006; transition: 0.25s;
+  }
+  .box::before {
+    content: "📚 Choose your PPTs and PDFs";
+    display: block; font-size: 20px; font-weight: 700; margin-bottom: 18px;
+  }
+  .box:hover { transform: translateY(-4px); box-shadow: 0 0 35px #7c3aed77; }
+  button { transition: 0.2s; padding: 14px 24px; border-radius: 999px; }
+  button:enabled:hover { transform: scale(1.05); }
+  textarea { background: #ffffff0a; }
+  #app::after {
+    content: "🔒 Your files stay on your device";
+    display: block; margin-top: 20px; font-size: 13px; color: #889;
+  }
+}
+</style>
 </head>
 <body>
   <div id="app">
