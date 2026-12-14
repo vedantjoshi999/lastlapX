@@ -7,77 +7,57 @@
   <style>
     body { font-family: sans-serif; max-width: 700px; margin: auto; padding: 30px; text-align: center; }
     .box { border: 2px dashed #888; border-radius: 12px; padding: 30px; }
-    textarea { width: 100%; height: 350px; box-sizing: border-box; }
+    button { padding: 12px 20px; margin: 6px; font-size: 16px; cursor: pointer; }
+    textarea { width: 100%; height: 220px; box-sizing: border-box; }
+    #notes { display: none; }
+    @media print {
+      body { max-width: none; padding: 0; text-align: left; }
+      #app { display: none; }
+      #notes { display: block; font-size: 11pt; line-height: 1.5; }
+      #notes h2 { font-size: 15pt; border-bottom: 1px solid #000; }
+      #notes h3 { font-size: 10pt; color: #555; margin: 14px 0 4px; }
+      #notes div { white-space: pre-wrap; }
+    }
   </style>
 </head>
 <body>
-  <h1>LastLapX</h1>
-  <p>Upload your lecture files and get ready for your exam.</p>
-  <div class="box">
-    <input type="file" id="files" accept=".pdf,.pptx" multiple>
+  <div id="app">
+    <h1>LastLapX</h1>
+    <p>Upload your lecture files and get ready for your exam.</p>
+    <div class="box"><input type="file" id="files" accept=".pdf,.pptx" multiple></div>
+    <p id="status"></p>
+    <button id="pdfBtn" disabled>1. Save merged PDF</button>
+    <button id="copyBtn">2. Copy AI prompt</button>
+    <textarea id="prompt" readonly></textarea>
   </div>
-  <p id="status"></p>
-  <textarea id="output" placeholder="Text from your files will appear here"></textarea>
+  <div id="notes"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    const input = document.getElementById("files");
-    const status = document.getElementById("status");
-    const output = document.getElementById("output");
+    const $ = id => document.getElementById(id);
+
+    $("prompt").value = `You are my exam tutor. I have uploaded a PDF of my lecture notes.
+1. Use these notes as the main source. If you add anything from outside, mark it "Extra".
+2. First list all topics, most important first.
+3. Then teach one topic at a time in simple English with an example.
+4. After each topic, ask me 2 exam-style questions and wait for my answer.
+5. Some diagrams or formulas may be missing or broken in the notes. Tell me when you notice this.`;
 
     async function readPdf(file) {
       const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
-      let text = "";
+      const pages = [];
       for (let n = 1; n <= pdf.numPages; n++) {
-        const page = await pdf.getPage(n);
-        const content = await page.getTextContent();
-        text += content.items.map(i => i.str + (i.hasEOL ? "\n" : "")).join("") + "\n";
+        const content = await (await pdf.getPage(n)).getTextContent();
+        pages.push(content.items.map(i => i.str + (i.hasEOL ? "\n" : "")).join(""));
       }
-      return text;
+      return pages;
     }
 
     async function readPptx(file) {
       const zip = await JSZip.loadAsync(file);
       const xml = async path => new DOMParser().parseFromString(await zip.file(path).async("string"), "application/xml");
-      const rels = await xml("ppt/_rels/presentation.xml.rels");
       const paths = {};
-      for (const r of rels.getElementsByTagName("Relationship")) {
+      for (const r of (await xml("ppt/_rels/presentation.xml.rels")).getElementsByTagName("Relationship")) {
         const target = r.getAttribute("Target");
-        paths[r.getAttribute("Id")] = target.startsWith("/") ? target.slice(1) : "ppt/" + target;
-      }
-      const main = await xml("ppt/presentation.xml");
-      let text = "";
-      for (const s of main.getElementsByTagName("p:sldId")) {
-        const slide = await xml(paths[s.getAttribute("r:id")]);
-        for (const p of slide.getElementsByTagName("a:p")) {
-          const line = Array.from(p.getElementsByTagName("a:t")).map(t => t.textContent).join("");
-          if (line.trim()) text += line + "\n";
-        }
-        text += "\n";
-      }
-      return text;
-    }
-
-    input.addEventListener("change", async function () {
-      input.disabled = true;
-      output.value = "";
-      const failed = [];
-      for (const file of input.files) {
-        status.textContent = "Reading " + file.name + "...";
-        try {
-          const isPdf = file.name.toLowerCase().endsWith(".pdf");
-          const text = isPdf ? await readPdf(file) : await readPptx(file);
-          if (!text.trim()) failed.push(file.name + " (no text found)");
-          output.value += "===== " + file.name + " =====\n" + text + "\n";
-        } catch (error) {
-          failed.push(file.name + " (could not open)");
-        }
-      }
-      status.textContent = failed.length ? "Problem with: " + failed.join(", ") : "Done!";
-      input.disabled = false;
-    });
-  </script>
-</body>
-</html>
