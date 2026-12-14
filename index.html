@@ -61,3 +61,70 @@
       const paths = {};
       for (const r of (await xml("ppt/_rels/presentation.xml.rels")).getElementsByTagName("Relationship")) {
         const target = r.getAttribute("Target");
+        paths[r.getAttribute("Id")] = target.startsWith("/") ? target.slice(1) : "ppt/" + target;
+      }
+      const pages = [];
+      for (const s of (await xml("ppt/presentation.xml")).getElementsByTagName("p:sldId")) {
+        const slide = await xml(paths[s.getAttribute("r:id")]);
+        pages.push(Array.from(slide.getElementsByTagName("a:p"), p =>
+          Array.from(p.getElementsByTagName("a:t"), t => t.textContent).join("")).join("\n"));
+      }
+      return pages;
+    }
+
+    function clean(pages) {
+      const split = pages.map(p => p.split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(l => l));
+      const count = {};
+      split.forEach(lines => new Set(lines).forEach(l => count[l] = (count[l] || 0) + 1));
+      const seen = new Set();
+      return split.map((lines, i) => lines.filter(l => {
+        if (l === String(i + 1) || /^(page|slide) \d+( of \d+)?$/i.test(l)) return false;
+        const repeated = pages.length > 3 && count[l] > pages.length / 2;
+        if (repeated && seen.has(l)) return false;
+        seen.add(l);
+        return true;
+      }).join("\n"));
+    }
+
+    function add(tag, text) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      $("notes").appendChild(el);
+    }
+
+    $("files").addEventListener("change", async function () {
+      this.disabled = true;
+      $("pdfBtn").disabled = true;
+      $("notes").innerHTML = "";
+      const failed = [];
+      let good = 0;
+      for (const file of this.files) {
+        $("status").textContent = "Reading " + file.name + "...";
+        try {
+          const isPdf = file.name.toLowerCase().endsWith(".pdf");
+          const pages = clean(isPdf ? await readPdf(file) : await readPptx(file));
+          if (!pages.join("").trim()) { failed.push(file.name + " (no text found)"); continue; }
+          add("h2", file.name);
+          pages.forEach((text, i) => {
+            if (!text) return;
+            add("h3", (isPdf ? "Page " : "Slide ") + (i + 1));
+            add("div", text);
+          });
+          good++;
+        } catch (error) {
+          failed.push(file.name + " (could not open)");
+        }
+      }
+      $("status").textContent = good + " file(s) ready." + (failed.length ? " Problem with: " + failed.join(", ") : "");
+      $("pdfBtn").disabled = good === 0;
+      this.disabled = false;
+    });
+
+    $("pdfBtn").onclick = () => window.print();
+    $("copyBtn").onclick = async () => {
+      await navigator.clipboard.writeText($("prompt").value);
+      $("copyBtn").textContent = "Copied!";
+    };
+  </script>
+</body>
+</html>
